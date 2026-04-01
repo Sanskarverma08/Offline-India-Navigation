@@ -1,0 +1,20 @@
+{
+  "name": "car-voice-assistant",
+  "version": "1.0.0",
+  "description": "Offline-First Voice Assistant for Car - Local STT, Intent Parsing, A* Routing",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "generate-map": "node scripts/osm-to-graph.js",
+    "test:intent": "node scripts/test-intent-parser.js",
+    "test:astar": "node scripts/test-astar.js"
+  },
+  "dependencies": {
+    "@huggingface/transformers": "^3.4.1"
+  },
+  "devDependencies": {
+    "vite": "^6.3.0"
+  }
+}

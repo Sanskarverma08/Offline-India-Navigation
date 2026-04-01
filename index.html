@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Car Voice Assistant — India Offline Navigation</title>
+  <meta name="description" content="Offline-first voice assistant for car navigation and media playback. Works without internet using local STT and A* routing." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;900&family=Orbitron:wght@400;500;600;700;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/src/styles/index.css" />
+</head>
+<body>
+  <div id="app">
+    <!-- Top Status Bar -->
+    <header id="status-bar">
+      <div class="status-left">
+        <span id="clock" class="status-item"></span>
+        <span id="offline-badge" class="status-badge">
+          <span class="badge-dot"></span> OFFLINE MODE
+        </span>
+      </div>
+      <div class="status-center">
+        <h1 class="app-title">CAR <span class="accent">ASSIST</span></h1>
+      </div>
+      <div class="status-right">
+        <span id="stt-status" class="status-item loading">
+          <span class="status-indicator"></span>
+          <span class="status-text">Loading STT…</span>
+        </span>
+      </div>
+    </header>
+
+    <!-- Main Dashboard -->
+    <main id="dashboard">
+      <!-- Left: Map Panel -->
+      <section id="map-panel" class="glass-panel">
+        <div class="panel-header">
+          <svg class="panel-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+          <h2>Navigation</h2>
+        </div>
+        <canvas id="map-canvas"></canvas>
+        <div id="route-info" class="route-info hidden">
+          <div class="route-stat">
+            <span class="route-label">Distance</span>
+            <span id="route-distance" class="route-value">—</span>
+          </div>
+          <div class="route-stat">
+            <span class="route-label">Est. Time</span>
+            <span id="route-time" class="route-value">—</span>
+          </div>
+          <div class="route-stat">
+            <span class="route-label">Via</span>
+            <span id="route-via" class="route-value">—</span>
+          </div>
+        </div>
+        
+        <!-- Permanent Live Speedometer -->
+        <div id="speedometer-widget" class="speedometer-widget hidden">
+          <svg class="speed-ring" viewBox="0 0 100 100">
+            <circle class="speed-ring-bg" cx="50" cy="50" r="45"></circle>
+            <circle id="speed-ring-fill" class="speed-ring-fill" cx="50" cy="50" r="45"></circle>
+          </svg>
+          <div class="speed-text-container">
+            <span id="speed-value" class="speed-value">0</span>
+            <span class="speed-unit">km/h</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- Right Column -->
+      <div id="right-column">
+        <!-- Voice Command Panel -->
+        <section id="voice-panel" class="glass-panel">
+          <div class="panel-header">
+            <svg class="panel-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>
+            <h2>Voice Command</h2>
+          </div>
+
+          <!-- Mic Button -->
+          <div class="mic-container">
+            <button id="mic-btn" class="mic-button" aria-label="Activate voice command">
+              <div class="mic-pulse"></div>
+              <div class="mic-pulse delay"></div>
+              <svg class="mic-icon" viewBox="0 0 24 24" fill="currentColor"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2" fill="none" stroke="currentColor" stroke-width="2"/><line x1="12" y1="19" x2="12" y2="23" stroke="currentColor" stroke-width="2"/></svg>
+            </button>
+            <span id="mic-label" class="mic-label">Tap to speak</span>
+          </div>
+
+          <!-- Audio Visualizer -->
+          <canvas id="visualizer" class="visualizer"></canvas>
+
+          <!-- Text Command Input (fallback) -->
+          <div class="text-input-container">
+            <input type="text" id="text-command" class="text-command-input" placeholder="Or type: navigate to Mumbai, play music…" />
+            <button id="text-submit" class="text-submit-btn" aria-label="Submit command">
+              <svg viewBox="0 0 24 24" fill="currentColor" width="18" height="18"><path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/></svg>
+            </button>
+          </div>
+
+          <!-- Transcript -->
+          <div id="transcript-box" class="transcript-box">
+            <span class="transcript-placeholder">Your voice command will appear here…</span>
+          </div>
+
+          <!-- Intent Result -->
+          <div id="intent-result" class="intent-result hidden">
+            <div class="intent-action">
+              <span class="intent-label">ACTION</span>
+              <span id="intent-action-value" class="intent-value"></span>
+            </div>
+            <div class="intent-target">
+              <span class="intent-label">TARGET</span>
+              <span id="intent-target-value" class="intent-value"></span>
+            </div>
+          </div>
+        </section>
+
+        <!-- Media Player Panel -->
+        <section id="media-panel" class="glass-panel">
+          <div class="panel-header">
+            <svg class="panel-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="5.5" cy="17.5" r="2.5"/><circle cx="17.5" cy="15.5" r="2.5"/><path d="M8 17V5l12-2v12"/></svg>
+            <h2>Now Playing</h2>
+          </div>
+          <div class="media-content">
+            <div id="album-art" class="album-art">
+              <div class="album-placeholder">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="5.5" cy="17.5" r="2.5"/><circle cx="17.5" cy="15.5" r="2.5"/><path d="M8 17V5l12-2v12"/></svg>
+              </div>
+            </div>
+            <div class="media-info">
+              <div id="track-title" class="track-title">No Track</div>
+              <div id="track-artist" class="track-artist">—</div>
+              <div class="media-progress">
+                <div id="progress-bar" class="progress-bar">
+                  <div id="progress-fill" class="progress-fill"></div>
+                </div>
+                <div class="time-display">
+                  <span id="current-time">0:00</span>
+                  <span id="total-time">0:00</span>
+                </div>
+              </div>
+              <div class="media-controls">
+                <button id="prev-btn" class="ctrl-btn" aria-label="Previous track">
+                  <svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 6h2v12H6zm3.5 6l8.5 6V6z"/></svg>
+                </button>
+                <button id="play-btn" class="ctrl-btn play-btn" aria-label="Play/Pause">
+                  <svg id="play-icon" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+                  <svg id="pause-icon" viewBox="0 0 24 24" fill="currentColor" class="hidden"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg>
+                </button>
+                <button id="next-btn" class="ctrl-btn" aria-label="Next track">
+                  <svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/></svg>
+                </button>
+                <button id="vol-btn" class="ctrl-btn" aria-label="Volume">
+                  <svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02z"/></svg>
+                </button>
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <!-- Loading Overlay -->
+    <div id="loading-overlay" class="loading-overlay">
+      <div class="loader-content">
+        <div class="loader-spinner"></div>
+        <h2>Initializing Voice Assistant</h2>
+        <p id="loading-status">Loading Whisper STT model…</p>
+        <div class="loader-progress">
+          <div id="loader-progress-fill" class="loader-progress-fill"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
