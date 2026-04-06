@@ -34,8 +34,8 @@ let navEngine;
 let isRecording = false;
 let isModelReady = false;
 
-// User's current location — detected via GPS, falls back to Delhi
-let currentLocation = { lat: 28.6139, lng: 77.2090, name: 'Current Location (Delhi)' };
+// User's current location — detected via GPS, cached, or manual
+let currentLocation = null; // Will be set during init
 
 // ============================================================
 // Initialization
@@ -58,6 +58,21 @@ async function init() {
   };
 
   gpsTracker = new GPSTracker();
+
+  // Initialize currentLocation from GPS cache if available
+  const cachedPos = gpsTracker.getPosition();
+  if (cachedPos) {
+    const nearest = reverseGeocode(cachedPos.lat, cachedPos.lng);
+    const locName = nearest && nearest.distanceKm < 50
+      ? `Last Known (${nearest.name})`
+      : `Last Known (${cachedPos.lat.toFixed(2)}°, ${cachedPos.lng.toFixed(2)}°)`;
+    currentLocation = { lat: cachedPos.lat, lng: cachedPos.lng, name: locName };
+    console.log(`Using cached position: ${locName}`);
+  } else {
+    // Ultimate fallback — Delhi
+    currentLocation = { lat: 28.6139, lng: 77.2090, name: 'Current Location (Delhi)' };
+  }
+
   gpsTracker.onPositionUpdate = (pos) => {
     currentLocation = {
       lat: pos.lat,
@@ -138,7 +153,12 @@ async function init() {
 function detectLocation() {
   return new Promise((resolve) => {
     if (!navigator.geolocation) {
-      console.warn('Geolocation not supported — using default (Delhi)');
+      console.warn('Geolocation not supported');
+      if (gpsTracker.getSource() === 'cached') {
+        console.log('Using cached GPS position (geolocation API unavailable)');
+      } else {
+        console.log('No GPS and no cache — using Delhi fallback');
+      }
       resolve();
       return;
     }
@@ -171,7 +191,15 @@ function detectLocation() {
         resolve();
       },
       (error) => {
-        console.warn(`Geolocation error (${error.code}): ${error.message} — using Delhi`);
+        if (gpsTracker.getSource() === 'cached') {
+          const nearest = reverseGeocode(currentLocation.lat, currentLocation.lng);
+          const cityHint = nearest ? nearest.name : 'unknown';
+          console.log(`GPS offline — using cached position near ${cityHint}`);
+          dashboard.setLoadingProgress(38, `📍 Last known: ${cityHint} (offline)`);
+        } else {
+          console.warn(`Geolocation error (${error.code}): ${error.message} — using Delhi fallback`);
+          dashboard.setLoadingProgress(38, '📍 Default: Delhi (set your location)');
+        }
         resolve();
       },
       {
@@ -410,6 +438,9 @@ function executeAction(intent) {
     case 'VOLUME_DOWN':
       mediaPlayer.volumeDown();
       break;
+    case 'SET_LOCATION':
+      handleSetLocation(intent.target);
+      break;
     case 'UNKNOWN':
       dashboard.showIntent('UNKNOWN', 'Could not understand command');
       break;
@@ -476,6 +507,44 @@ function handleNavigate(target) {
   navEngine.speakCurrent();
 
   console.log(`Route: ${distKm} km, ${result.path.length} waypoints, ${result.steps} A* iterations`);
+}
+
+// ============================================================
+// Set Location Handler  (for offline manual positioning)
+// ============================================================
+function handleSetLocation(target) {
+  if (!target) {
+    dashboard.showRouteInfo('—', '—', 'Please specify a city name');
+    return;
+  }
+
+  const place = geocode(target);
+  if (!place) {
+    dashboard.showRouteInfo('—', '—', `"${target}" not found`);
+    return;
+  }
+
+  // Update GPS tracker with manual position
+  gpsTracker.setManualPosition(place.lat, place.lng, place.name);
+
+  currentLocation = {
+    lat: place.lat,
+    lng: place.lng,
+    name: `📍 ${place.name} (manual)`,
+  };
+
+  // Move the map dot and re-center
+  mapRenderer.setGPSPosition(place.lat, place.lng);
+
+  dashboard.showRouteInfo('Location set', place.state || '', place.name);
+  console.log(`Manual location set to: ${place.name} (${place.lat}, ${place.lng})`);
+
+  // Announce via TTS
+  if (window.speechSynthesis) {
+    const msg = new SpeechSynthesisUtterance(`Location set to ${place.name}`);
+    msg.rate = 1.1;
+    window.speechSynthesis.speak(msg);
+  }
 }
 
 // ============================================================

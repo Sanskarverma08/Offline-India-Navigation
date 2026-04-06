@@ -22,5 +22,3 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
-
-# Map data files (Wait, maybe they want the map data online. If they deploy it, they need the public map-data. The JSON files are under 50MB, so they are safe to push for now. No need to ignore map-data. However, if the user downloaded huge files like `india-secondary.json` (70MB+), that might be pushing it. Let's ignore just the raw download scripts' output if it exceeds 50MB. We'll leave map-data to be pushed so the app works on Vercel/GitHub Pages.)
