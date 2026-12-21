@@ -6,6 +6,8 @@
  * and turn-by-turn navigation.
  */
 
+const GPS_CACHE_KEY = 'carAssist_lastGPSPosition';
+
 export class GPSTracker {
   constructor() {
     this.watchId = null;
@@ -14,11 +16,15 @@ export class GPSTracker {
     this.currentHeading = null; // degrees from north
     this.isTracking = false;
     this.history = [];          // Track position history for ETA
+    this.source = 'none';      // 'gps' | 'cached' | 'manual' | 'none'
 
     // Callbacks
     this.onPositionUpdate = null;  // (pos) => {}
     this.onSpeedUpdate = null;     // (speedKmh) => {}
     this.onError = null;           // (error) => {}
+
+    // Try to restore last known position from localStorage
+    this._restoreCachedPosition();
   }
 
   /**
@@ -66,6 +72,29 @@ export class GPSTracker {
   }
 
   /**
+   * Get the source of the current position
+   * @returns {'gps'|'cached'|'manual'|'none'}
+   */
+  getSource() {
+    return this.source;
+  }
+
+  /**
+   * Manually set the user's location (e.g., via voice command)
+   */
+  setManualPosition(lat, lng, name) {
+    this.currentPos = { lat, lng, accuracy: 0, timestamp: Date.now() };
+    this.source = 'manual';
+    this._saveToCache(lat, lng);
+
+    console.log(`Manual position set: ${name || ''} (${lat.toFixed(4)}, ${lng.toFixed(4)})`);
+
+    if (this.onPositionUpdate) {
+      this.onPositionUpdate(this.currentPos);
+    }
+  }
+
+  /**
    * Get current speed in km/h
    */
   getSpeedKmh() {
@@ -92,9 +121,13 @@ export class GPSTracker {
       accuracy: accuracy,
       timestamp: position.timestamp,
     };
+    this.source = 'gps';
 
     this.currentSpeed = speed || 0;
     this.currentHeading = heading;
+
+    // Persist position to localStorage for offline recovery
+    this._saveToCache(latitude, longitude);
 
     // Keep last 100 positions for smoothing
     this.history.push({
@@ -127,7 +160,49 @@ export class GPSTracker {
 
   _onError(error) {
     console.warn(`GPS error (${error.code}): ${error.message}`);
+
+    // If GPS fails (offline), the cached position is already restored in constructor
+    if (!this.currentPos) {
+      console.warn('No cached position available — GPS required for initial fix');
+    } else if (this.source === 'cached') {
+      console.log('Using cached last-known position from localStorage');
+    }
+
     if (this.onError) this.onError(error);
+  }
+
+  // --- Cache helpers ---
+
+  _saveToCache(lat, lng) {
+    try {
+      localStorage.setItem(GPS_CACHE_KEY, JSON.stringify({
+        lat, lng, savedAt: Date.now(),
+      }));
+    } catch (e) { /* localStorage might be full or disabled */ }
+  }
+
+  _restoreCachedPosition() {
+    try {
+      const raw = localStorage.getItem(GPS_CACHE_KEY);
+      if (!raw) return;
+
+      const cached = JSON.parse(raw);
+      // Only use cache if it's less than 7 days old
+      const ageMs = Date.now() - (cached.savedAt || 0);
+      if (ageMs > 7 * 24 * 60 * 60 * 1000) {
+        console.log('Cached GPS position too old, ignoring');
+        return;
+      }
+
+      this.currentPos = {
+        lat: cached.lat,
+        lng: cached.lng,
+        accuracy: -1, // indicates cached
+        timestamp: cached.savedAt,
+      };
+      this.source = 'cached';
+      console.log(`Restored cached GPS: ${cached.lat.toFixed(4)}, ${cached.lng.toFixed(4)}`);
+    } catch (e) { /* corrupted cache, ignore */ }
   }
 
   _haversine(lat1, lng1, lat2, lng2) {

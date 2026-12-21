@@ -77,6 +77,16 @@ const INTENT_PATTERNS = [
       /(?:turn\s+(?:the\s+)?(?:volume\s+)?down|volume\s+down|quieter|softer|decrease\s+volume|lower\s+(?:the\s+)?volume)/i,
     ],
   },
+  // Set Location (for offline manual positioning)
+  {
+    action: 'SET_LOCATION',
+    patterns: [
+      /(?:set|change|update)\s+(?:my\s+)?(?:location|position|start)\s+(?:to|as|at|in)\s+(.+)/i,
+      /(?:i\s+am|i'm|we\s+are|we're)\s+(?:in|at|near|around)\s+(.+)/i,
+      /(?:my\s+location\s+is|currently\s+(?:in|at))\s+(.+)/i,
+      /(?:start\s+from|starting\s+from|depart\s+from)\s+(.+)/i,
+    ],
+  },
 ];
 
 /**
@@ -198,6 +208,7 @@ function calculateConfidence(cleaned, matchStr, action) {
     PREVIOUS: ['previous', 'prev'],
     VOLUME_UP: ['volume up', 'louder'],
     VOLUME_DOWN: ['volume down', 'quieter'],
+    SET_LOCATION: ['set location', 'i am in', 'start from', 'my location'],
   };
 
   const keywords = strongKeywords[action] || [];

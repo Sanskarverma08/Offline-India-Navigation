@@ -13,7 +13,7 @@ It is built for India's highways and dead zones, starting with truck and long-ha
 | [`android/`](android) | **The product.** Native Android app (Kotlin, Jetpack Compose, MapLibre). |
 | [`android/core`](android/core) | Pure-Kotlin logic with no Android dependency: voice-command parser (Hindi / Hinglish / English), offline place search, A* routing, navigation progress, the assistant's replies. Fully unit-tested. |
 | [`android/app`](android/app) | Android app: dashboard UI, map, microphone, text-to-speech, GPS, media control. |
-| [`prototype-web/`](prototype-web) | The original browser prototype (Vite + Whisper + canvas map) and the scripts that built the highway data from OpenStreetMap. Kept for reference and the data pipeline. |
+| [`prototype-web/`](prototype-web) | The original browser prototype (Vite + Whisper + canvas map) and the scripts that built the highway data from OpenStreetMap. Kept for reference and the data pipeline. Full docs: [`prototype-web/README.md`](prototype-web/README.md). |
 
 ## What works today (v0.1)
 
