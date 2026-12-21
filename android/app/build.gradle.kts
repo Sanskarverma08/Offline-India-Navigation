@@ -6,6 +6,8 @@ plugins {
 android {
     namespace = "com.auradrive.app"
     compileSdk = 37
+    // Latest Compose libraries require API 37.1 to compile against.
+    compileSdkMinor = 1
 
     defaultConfig {
         applicationId = "com.auradrive.app"
